@@ -18,7 +18,7 @@ namespace SampleProject.Infrastructure.Dapper
 
     public class DapperDbConnectionFactory : IDapperDbConnectionFactory, IDisposable
     {
-        private readonly string _connectionString;
+        private string _connectionString;
         private readonly AsyncLocal<IDbConnection?> _connection = new();
         private readonly ILogger<DapperDbConnectionFactory> _logger;
 
@@ -33,6 +33,7 @@ namespace SampleProject.Infrastructure.Dapper
             if (string.IsNullOrEmpty(_connection.Value?.ConnectionString))
             {
                 _logger.LogInformation("Creating new database connection.");
+                _connectionString = _connectionString.Replace("\\\\", "\\");
                 var connection = new SqlConnection(_connectionString);
                 connection.Open();
                 _connection.Value = connection;

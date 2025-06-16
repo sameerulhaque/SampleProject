@@ -7,15 +7,15 @@ namespace SampleProject.Infrastructure.Tenant
     public interface ITenantService
     {
         string GetTenantKey(string key);
-        CustomTenantInfo GetTenant();
+        EF.TenantDBEntities.Tenant GetTenant();
     }
 
     public class TenantService : ITenantService
     {
-        private readonly IMultiTenantContextAccessor<CustomTenantInfo> _multiTenantContextAccessor;
+        private readonly IMultiTenantContextAccessor<EF.TenantDBEntities.Tenant> _multiTenantContextAccessor;
         private readonly ILogger<TenantService> _logger;
 
-        public TenantService(IMultiTenantContextAccessor<CustomTenantInfo> multiTenantContextAccessor, ILogger<TenantService> logger)
+        public TenantService(IMultiTenantContextAccessor<EF.TenantDBEntities.Tenant> multiTenantContextAccessor, ILogger<TenantService> logger)
         {
             _multiTenantContextAccessor = multiTenantContextAccessor;
             _logger = logger;
@@ -28,9 +28,9 @@ namespace SampleProject.Infrastructure.Tenant
             return $"{tenantInfo?.Identifier ?? ""}:{key}";
         }
 
-        public CustomTenantInfo GetTenant()
+        public EF.TenantDBEntities.Tenant GetTenant()
         {
-            return _multiTenantContextAccessor.MultiTenantContext?.TenantInfo ?? new CustomTenantInfo();
+            return _multiTenantContextAccessor.MultiTenantContext?.TenantInfo ?? new EF.TenantDBEntities.Tenant();
         }
     }
 }

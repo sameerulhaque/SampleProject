@@ -24,6 +24,7 @@ using SampleProject.Infrastructure.Caching;
 using SampleProject.Infrastructure.Consul;
 using SampleProject.Infrastructure.Dapper;
 using SampleProject.Infrastructure.EF;
+using SampleProject.Infrastructure.EF.TenantDBEntities;
 using SampleProject.Infrastructure.Exceptions;
 using SampleProject.Infrastructure.HealthMonitoring;
 using SampleProject.Infrastructure.Mappings;
@@ -188,10 +189,10 @@ public static class BaseDependencyInjection
     }
     private static IServiceCollection RegisterTenant(this IServiceCollection services)
     {
-        services.AddScoped<CustomTenantInfo>();
-        services.AddMultiTenant<CustomTenantInfo>()
-        .WithConfigurationStore()
-        .WithHeaderStrategy("X-Tenant-ID");
+        services.AddScoped<Tenant>();
+        services.AddMultiTenant<Tenant>()
+       .WithEFCoreStore<TenantContext, Tenant>()
+       .WithHeaderStrategy("X-Tenant-ID");
 
         services.AddSingleton<ITenantService, TenantService>();
         return services;

@@ -9,7 +9,7 @@ namespace SampleProject.Shared.Models.Misc
 {
     public class APIResponseModel<T> : APIResponseModel
     {
-        public APIResponseModel(T value)
+        public APIResponseModel(T? value)
         {
             Value = value;
         }

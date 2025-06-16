@@ -4,6 +4,7 @@ using SampleProject.Infrastructure.EF.Entities;
 using SampleProject.Infrastructure.Tenant;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
+using SampleProject.Infrastructure.EF.TenantDBEntities;
 
 namespace SampleProject.API.InjectionUsages;
 
@@ -30,6 +31,8 @@ public static class DependencyInjection
 
     private static IServiceCollection RegisterDBContext(this IServiceCollection services, IConfiguration configuration)
     {
+        services.AddDbContext<TenantContext>(options =>
+            options.UseSqlServer(configuration.GetConnectionString("TenantDbConnection")));
         services.AddDbContext<VuexyContext>((serviceProvider, options) =>
         {
             var tenantInfo = serviceProvider.GetRequiredService<ITenantService>();

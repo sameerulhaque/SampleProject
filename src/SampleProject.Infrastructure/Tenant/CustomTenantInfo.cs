@@ -7,11 +7,22 @@ using Finbuckle.MultiTenant.Abstractions;
 
 namespace SampleProject.Infrastructure.Tenant
 {
-    public class CustomTenantInfo : ITenantInfo
+    //public class CustomTenantInfo : ITenantInfo
+    //{
+    //    public string? Id { get; set; } = default!;
+    //    public string? Identifier { get; set; } = default!;
+    //    public string? Name { get; set; } = default!;
+    //    public string ConnectionString { get; set; } = default!;
+    //}
+    public class CustomTenantInfo : Finbuckle.MultiTenant.TenantInfo
     {
-        public string? Id { get; set; } = default!;
-        public string? Identifier { get; set; } = default!;
-        public string? Name { get; set; } = default!;
+        public string? AdminEmail { get; set; }
+        public string? LogoUrl { get; set; }
+        public bool IsActive { get; set; }
+        public DateTime? ValidUntil { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime? UpdatedAt { get; set; }
+        public string? ExtraProperties { get; set; }
         public string ConnectionString { get; set; } = default!;
     }
 }
