@@ -25,7 +25,8 @@ public static class StockSyncOrchestrator
         PsxDpsClient dps,
         KhistocksClient khi,
         SarmaayaClient sar,
-        ScoringConfig? cfg = null)
+        ScoringConfig? cfg = null,
+        string? sectorJsonOld = null)
     {
         cfg ??= ScoringConfig.Default;
 
@@ -42,6 +43,13 @@ public static class StockSyncOrchestrator
         double? userStop = stock.StopLoss != null ? (double?)stock.StopLoss : null;
 
         RecommendationResult rec = StockRecommender.Evaluate(symbol, eodData, userEntryPrice, userStop);
+        var legs = StockRecommender.BuildBuyLegs(rec, currentPrice: currentPrice);
+        rec.Plan ??= new TradePlan();
+        rec.Plan.BuyLegs = legs;
+
+        // Backward compatibility: keep single SuggestedBuyPrice
+        if (legs.Count > 0)
+            rec.Plan.SuggestedBuyPrice = legs[0].Price;
 
         // Supports / Resistances
         var (allSupports, allResistances) = SupportResistance.GetLevels(eodData, window: 400, pivotLR: 3, minTouches: 2);
@@ -78,10 +86,16 @@ public static class StockSyncOrchestrator
                 buyRemark = "Wait for pullback near EMA20 or strong support.";
             }
 
-            const double bufferPct = 0.75;
-
-            buyMin = entryAnchor * (1 - bufferPct / 100.0);
-            buyMax = entryAnchor * (1 + bufferPct / 100.0);
+            if (rec.Plan.BuyLegs.Count > 0)
+            {
+                buyMin = rec.Plan.BuyLegs.Select(x => x.Price).Min();
+                buyMax = rec.Plan.BuyLegs.Select(x => x.Price).Max();
+            }
+            else
+            {
+                buyMin = rec.Plan.SuggestedBuyPrice;
+                buyMax = rec.Plan.SuggestedBuyPrice;
+            }
 
             // HARD RULE: never buy above current price
             if (buyMin >= current)
@@ -138,7 +152,7 @@ public static class StockSyncOrchestrator
         // Market + Sector + Fundamentals (for multipliers/adjustment)
         MarketRegime marketRegime = MarketRegime.Unknown;
         SectorHealth sectorHealth = SectorHealth.Unknown;
-        FundamentalSnapshot fundamentals = new();
+        //FundamentalSnapshot fundamentals = new();
 
         try
         {
@@ -152,14 +166,36 @@ public static class StockSyncOrchestrator
             }
 
             var fin = await khi.GetFinancialDataBr(symbol);
-            var eps = await khi.GetEps(symbol);
-            fundamentals = FundamentalAnalyzer.Build(fin, eps);
+
+            // Prefer Sarmaaya quarterly income-statement (EPS/Revenue/NetIncome)
+            // Fallback to Khistocks getcompeps if ISIN is missing or endpoint fails.
+            //JObject? incomeQtr = null;
+            //try
+            //{
+            //    string? isin =
+            //        (stock.ISIN as string) ??
+            //        (stock.Isin as string) ??
+            //        (stock.isin as string);
+
+            //    if (!string.IsNullOrWhiteSpace(isin))
+            //        incomeQtr = await sar.GetIncomeStatementQtr(isin);
+            //}
+            //catch { /* ignore */ }
+
+            //if (incomeQtr != null)
+            //{
+            //    fundamentals = FundamentalAnalyzer.Build(fin, incomeQtr);
+            //}
+            //else
+            //{
+                //var eps = await khi.GetEps(symbol);
+                //fundamentals = FundamentalAnalyzer.Build(fin, eps);
+            //}
         }
         catch
         {
             // keep defaults; we never want to crash sync
         }
-
         // Intraday (optional on EOD run)
         string intradayDecision = "";
         bool intradayDistribution = false;
@@ -188,7 +224,7 @@ public static class StockSyncOrchestrator
             intradayAbsorption,
             marketRegime,
             sectorHealth,
-            fundamentals,
+            //fundamentals,
             cfg
         );
 
@@ -204,12 +240,18 @@ public static class StockSyncOrchestrator
         {
             buyRemark,
             meta = rec.Meta,
-            fundamentals,
+            //fundamentals,
             marketRegime,
             sectorHealth,
             breakdown
         };
 
+        var sectorRes = SectorConfidence.ComputeMultiplier(
+            previousSectorJson: sectorJsonOld,
+            currentSectorJson: (string?)stock.Sector
+        );
+        int confidenceFinal = breakdown.FinalScore;
+        //confidenceFinal = Math.Max(0, Math.Min(100, confidenceFinal));
         string ScoreNotes = JsonConvert.SerializeObject(metaPayload);
 
         return new
@@ -232,7 +274,7 @@ public static class StockSyncOrchestrator
             Reasoning = stock.Reasoning,
             Timeframe = stock.Timeframe ?? "D",
             RiskLevel,
-            Confidence = breakdown.FinalScore,
+            Confidence = confidenceFinal,
             ScoreNotes,
             LikesCount = stock.LikesCount ?? 0,
             ViewsCount = stock.ViewsCount ?? 0,
@@ -250,7 +292,8 @@ public static class StockSyncOrchestrator
             Likes = stock.Likes ?? 0,
             ImageURL = stock.ImageURL,
             Price = (decimal)currentPrice,
-            ChangePercentage = 0m
+            ChangePercentage = Math.Abs((currentPrice - buyMax) / buyMax) * 100,
+            PriceJSON = string.Join(',', (rec.Plan?.BuyLegs ?? new List<BuyLeg>())?.Select(x => x.Price))
         };
     }
 

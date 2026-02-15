@@ -18,7 +18,7 @@ public static class DependencyInjection
     {
         services
             .RegisterDBContext(configuration)
-            .RegisterMarketDataClients(configuration)
+            //.RegisterMarketDataClients(configuration)
             .RegisterAuthentication();
         //.RegisterValidator()
         //.RegisterSwagger();

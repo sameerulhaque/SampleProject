@@ -77,13 +77,29 @@ public sealed class SarmaayaClient
     private readonly HttpClient _http;
     public SarmaayaClient(HttpClient http) => _http = http;
 
-    public async Task<JObject?> GetSectorDetails(string sectorId)
+    //public async Task<JObject?> GetSectorDetails(string sectorId)
+    //{
+    //    var resp = await _http.GetAsync($"https://beta-restapi.sarmaaya.pk/api/sectors/details/{sectorId}");
+    //    if (!resp.IsSuccessStatusCode) return null;
+    //    var json = await resp.Content.ReadAsStringAsync();
+    //    return JsonConvert.DeserializeObject<JObject>(json);
+    //}
+    public async Task<string?> GetStockDetailsRawAsync(string symbol)
     {
-        var resp = await _http.GetAsync($"https://beta-restapi.sarmaaya.pk/api/sectors/details/{sectorId}");
-        if (!resp.IsSuccessStatusCode) return null;
-        var json = await resp.Content.ReadAsStringAsync();
-        return JsonConvert.DeserializeObject<JObject>(json);
+        var res = await _http.GetAsync($"https://beta-restapi.sarmaaya.pk/api/stocks/{symbol}");
+        if (!res.IsSuccessStatusCode) return null;
+        return await res.Content.ReadAsStringAsync();
     }
+    public async Task<string?> GetSectorDetailsRawAsync(string symbol)
+    {
+        var res = await _http.GetAsync($"https://beta-restapi.sarmaaya.pk/api/sectors/details/{symbol}");
+        if (!res.IsSuccessStatusCode)
+            return null;
+        var json = await res.Content.ReadAsStringAsync();
+        var result = JsonConvert.DeserializeObject<JObject>(json);
+        return result?["response"]?.ToString();
+    }
+
 
     public async Task<JObject?> GetSectorChart(string sectorId)
     {
@@ -100,4 +116,31 @@ public sealed class SarmaayaClient
         var json = await resp.Content.ReadAsStringAsync();
         return JsonConvert.DeserializeObject<JObject>(json);
     }
+
+    /// <summary>
+    /// Sarmaaya fundamentals income-statement endpoint (supports QTR/ANN/LTM).
+    /// Example:
+    ///  /api/stocks/fundamentals/income-statement?isin=PK0065001015&periodicity=QTR
+    /// </summary>
+    public async Task<JObject?> GetIncomeStatement(string isin, string periodicity)
+    {
+        if (string.IsNullOrWhiteSpace(isin)) return null;
+        periodicity = (periodicity ?? "").Trim().ToUpperInvariant();
+        if (periodicity is not ("QTR" or "ANN" or "LTM"))
+            periodicity = "QTR";
+
+        var url =
+            $"https://beta-restapi.sarmaaya.pk/api/stocks/fundamentals/income-statement?isin={Uri.EscapeDataString(isin)}&periodicity={Uri.EscapeDataString(periodicity)}";
+
+        var resp = await _http.GetAsync(url);
+        if (!resp.IsSuccessStatusCode) return null;
+
+        var json = await resp.Content.ReadAsStringAsync();
+        return JsonConvert.DeserializeObject<JObject>(json);
+    }
+
+    public Task<JObject?> GetIncomeStatementQtr(string isin) => GetIncomeStatement(isin, "QTR");
+    public Task<JObject?> GetIncomeStatementAnn(string isin) => GetIncomeStatement(isin, "ANN");
+    public Task<JObject?> GetIncomeStatementLtm(string isin) => GetIncomeStatement(isin, "LTM");
+
 }

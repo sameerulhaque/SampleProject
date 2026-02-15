@@ -23,7 +23,7 @@ public static class ScoringEngine
         bool intradayAbsorption,
         MarketRegime market,
         SectorHealth sector,
-        FundamentalSnapshot fundamentals,
+        //FundamentalSnapshot fundamentals,
         ScoringConfig? cfg = null)
     {
         cfg ??= ScoringConfig.Default;
@@ -53,13 +53,13 @@ public static class ScoringEngine
         // ---------------------------
         // STEP 7 — FUNDAMENTAL (−20..+10)
         // ---------------------------
-        var (fundAdj, fundNote) = FundamentalScorer.Score(fundamentals, cfg);
+        //var (fundAdj, fundNote) = FundamentalScorer.Score(fundamentals, cfg);
 
         // Peak penalty (near strong resistance)
         int peakPenalty = PeakPenaltyScorer.Score(currentPrice, rec.Resistances, cfg);
 
         // Raw sum (without multipliers)
-        int raw = entryQuality + volMom + trendStruct + intraday + fundAdj - peakPenalty;
+        int raw = entryQuality + volMom + trendStruct + intraday /*+ fundAdj*/ - peakPenalty;
 
         // ---------------------------
         // STEP 5 — MARKET REGIME MULTIPLIER (×0.65 – ×1.0)
@@ -81,14 +81,14 @@ public static class ScoringEngine
             volume = volNote,
             trend = trendNote,
             intraday = intraNote,
-            fundamentals = fundNote,
+            //fundamentals = fundNote,
             peakPenalty,
             market = market,
             sector = sector
         };
 
         return new ScoreBreakdown(
-            entryQuality, volMom, trendStruct, intraday, marketMult, sectorMult, fundAdj, peakPenalty, raw, finalScore,
+            entryQuality, volMom, trendStruct, intraday, marketMult, sectorMult, peakPenalty, raw, finalScore,
             JsonConvert.SerializeObject(notes)
         );
     }

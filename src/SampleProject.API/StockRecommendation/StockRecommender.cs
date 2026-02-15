@@ -285,8 +285,8 @@ namespace SampleProject.API.StockRecommendation
                 .FirstOrDefault();
 
             TradePlan? plan = null;
-            if (action == "BUY" || breakoutWithVol || nearSupports.Count > 0 || nearResistances.Count > 0)
-            {
+            //if (action == "BUY" || breakoutWithVol || nearSupports.Count > 0 || nearResistances.Count > 0)
+            //{
                 plan = TradePlanner.BuildPlan(
                     data,
                     relVol,
@@ -296,7 +296,7 @@ namespace SampleProject.API.StockRecommendation
                     supports: allSupports,
                     breakoutLevel: breakoutLevel
                 );
-            }
+            //}
 
             PositionAdvice? advice = null;
             if (userEntryPrice.HasValue && userEntryPrice.Value > 0)
@@ -329,6 +329,8 @@ namespace SampleProject.API.StockRecommendation
                 BreakoutFromStructure = breakoutWithVol,
                 BreakoutLevel = breakoutLevel
             };
+
+
             return new RecommendationResult
             {
                 Symbol = symbol,
@@ -356,6 +358,89 @@ namespace SampleProject.API.StockRecommendation
             if (score <= -3.0) return ("AVOID", "MEDIUM");
             return ("WAIT", "LOW");
         }
+
+        public static List<BuyLeg> BuildBuyLegs(
+    RecommendationResult rec,
+    double currentPrice)
+        {
+            // Pullback-only policy: legs must be <= current
+            var supports = rec.Supports?
+                .Where(s => s.Price < currentPrice)
+                .OrderByDescending(s => s.Strength)
+                .ThenByDescending(s => s.Price)
+                .ToList() ?? new();
+
+            // Grab EMA20 if available
+            double ema20 = rec.Metrics.TryGetValue("ema20", out var e20) ? e20 : 0;
+
+            // Candidate anchors (unique, descending)
+            var anchors = new List<(double price, string reason)>();
+
+            if (ema20 > 0 && ema20 < currentPrice)
+                anchors.Add((ema20, "EMA20"));
+
+            if (supports.Count > 0)
+                anchors.Add((supports[0].Price, "Support1"));
+
+            if (supports.Count > 1)
+                anchors.Add((supports[1].Price, "Support2"));
+
+            if (supports.Count > 2)
+                anchors.Add((supports[2].Price, "Support3"));
+
+            // Remove duplicates (within 0.25%)
+            anchors = anchors
+                .OrderByDescending(x => x.price)
+                .Aggregate(new List<(double price, string reason)>(), (acc, x) =>
+                {
+                    if (!acc.Any(a => Math.Abs(a.price - x.price) / a.price * 100.0 <= 0.25))
+                        acc.Add(x);
+                    return acc;
+                });
+
+            // If nothing, return empty
+            if (anchors.Count == 0)
+                return new List<BuyLeg>();
+
+            // Size allocation (PSX practical)
+            int[] size = anchors.Count switch
+            {
+                1 => new[] { 100 },
+                2 => new[] { 55, 45 },
+                _ => new[] { 40, 35, 25 }
+            };
+
+            // Range padding: tighter near EMA20/support
+            // (no fixed buffer; small elasticity only)
+            const double padLow = 0.8;
+            const double padHigh = 0.4;
+
+            var legs = new List<BuyLeg>();
+            for (int i = 0; i < Math.Min(anchors.Count, 3); i++)
+            {
+                var anchor = anchors[i].price;
+
+                // never place a buy above current price
+                if (anchor >= currentPrice)
+                    continue;
+
+                var min = anchor * (1 - padLow / 100.0);
+                var max = Math.Min(anchor * (1 + padHigh / 100.0), currentPrice);
+
+                legs.Add(new BuyLeg
+                {
+                    Priority = i + 1,
+                    Price = Math.Round(anchor, 2),
+                    Min = Math.Round(min, 2),
+                    Max = Math.Round(max, 2),
+                    SizePct = size[i],
+                    Reason = anchors[i].reason
+                });
+            }
+
+            return legs;
+        }
+
 
         private static double InferStopFromEntry(IReadOnlyList<EodPoint> data, double entryPrice, IReadOnlyList<LevelPoint> supports)
         {

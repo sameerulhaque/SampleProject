@@ -18,8 +18,10 @@ public static class MarketRegimeResolver
             if (arr == null || arr.Count < 60) return MarketRegime.Unknown;
 
             var closes = arr
-                .Select(x => (double?)x["value"] ?? (double?)x["close"] ?? 0)
-                .Where(x => x > 0)
+                .Select(x => new { price = (double?)x["price"] ?? 0, date = (DateTime?)x["date"] })
+                .Where(x => x.price > 0)
+                .OrderBy(x => x.date)
+                .Select(x => x.price)
                 .ToList();
 
             if (closes.Count < 60) return MarketRegime.Unknown;
@@ -65,9 +67,11 @@ public static class SectorHealthResolver
             if (arr == null || arr.Count < 30) return SectorHealth.Unknown;
 
             var vals = arr
-                .Select(x => (double?)x["value"] ?? 0)
-                .Where(x => x > 0)
-                .ToList();
+               .Select(x => new { price = (double?)x["value"] ?? 0, date = (DateTime?)x["date"] })
+               .Where(x => x.price > 0)
+               .OrderBy(x => x.date)
+               .Select(x => x.price)
+               .ToList();
 
             if (vals.Count < 30) return SectorHealth.Unknown;
 

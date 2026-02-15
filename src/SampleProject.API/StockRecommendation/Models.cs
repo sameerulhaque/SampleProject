@@ -1,0 +1,5 @@
+﻿namespace SampleProject.API.StockRecommendation
+{
+
+
+}

@@ -7,6 +7,15 @@ namespace SampleProject.API.StockRecommendation
     public sealed record EodPoint(DateTimeOffset Date, double Close, double Low, double Volume);
 
     public sealed record LevelPoint(double Price, double Strength, int Touches, DateTimeOffset? FirstTouch = null, DateTimeOffset? LastTouch = null);
+    public sealed class BuyLeg
+    {
+        public int Priority { get; set; }              // 1..n
+        public double Price { get; set; }              // anchor
+        public double Min { get; set; }                // range min
+        public double Max { get; set; }                // range max
+        public int SizePct { get; set; }               // 0..100
+        public string Reason { get; set; } = "";       // "ema20", "support1", etc.
+    }
 
     public sealed class TradePlan
     {
@@ -17,6 +26,7 @@ namespace SampleProject.API.StockRecommendation
         public double RiskPercent { get; set; }           // (Buy-Stop)/Buy * 100
         public string PlanType { get; set; } = "LIMIT";   // LIMIT / BREAKOUT
         public List<string> Notes { get; set; } = new();
+        public List<BuyLeg> BuyLegs { get; set; } = new();
     }
 
     public sealed class PositionAdvice

@@ -7,7 +7,7 @@ public sealed record ScoreBreakdown(
     int IntradayTiming,
     double MarketMultiplier,
     double SectorMultiplier,
-    int FundamentalAdjustment,
+    //int FundamentalAdjustment,
     int PeakPenalty,
     int RawTotal,
     int FinalScore,
